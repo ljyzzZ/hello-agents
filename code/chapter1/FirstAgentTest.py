@@ -59,16 +59,21 @@ def get_weather(city: str) -> str:
 
 
 import os
+from pathlib import Path
+from dotenv import load_dotenv
 from tavily import TavilyClient
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+load_dotenv(PROJECT_ROOT / ".env")
+
 
 def get_attraction(city: str, weather: str) -> str:
     """
     根据城市和天气，使用Tavily Search API搜索并返回优化后的景点推荐。
     """
 
-    # 从环境变量或主程序配置中获取API密钥
-    api_key = os.environ.get("TAVILY_API_KEY") # 推荐方式
-    # 或者，我们可以在主循环中传入，如此处代码所示
+    # load_dotenv() 已将项目根目录 .env 中的配置加载到环境变量
+    api_key = os.getenv("TAVILY_API_KEY")
 
     if not api_key:
         return "错误：未配置TAVILY_API_KEY。"
@@ -141,11 +146,13 @@ class OpenAICompatibleClient:
 import re
 
 # --- 1. 配置LLM客户端 ---
-# 请根据您使用的服务，将这里替换成对应的凭证和地址
-API_KEY = "YOUR_API_KEY"
-BASE_URL = "YOUR_BASE_URL"
-MODEL_ID = "YOUR_MODEL_ID"
-os.environ['TAVILY_API_KEY'] = "YOUR_TAVILY_API_KEY"
+# 统一从项目根目录的 .env 读取模型配置，避免在源码中硬编码凭证
+API_KEY = os.getenv("LLM_API_KEY")
+BASE_URL = os.getenv("LLM_BASE_URL")
+MODEL_ID = os.getenv("LLM_MODEL_ID")
+
+if not all([API_KEY, BASE_URL, MODEL_ID]):
+    raise ValueError("请在项目根目录的 .env 中配置 LLM_API_KEY、LLM_BASE_URL 和 LLM_MODEL_ID。")
 
 llm = OpenAICompatibleClient(
     model=MODEL_ID,
@@ -154,7 +161,7 @@ llm = OpenAICompatibleClient(
 )
 
 # --- 2. 初始化 ---
-user_prompt = "你好，请帮我查询一下今天北京的天气，然后根据天气推荐一个合适的旅游景点。"
+user_prompt = "你好，请帮我查询一下今天深圳的天气，然后根据天气推荐一个合适的旅游景点。"
 prompt_history = [f"用户请求: {user_prompt}"]
 
 print(f"用户输入: {user_prompt}\n" + "="*40)
@@ -189,7 +196,9 @@ for i in range(5): # 设置最大循环次数
     action_str = action_match.group(1).strip()
 
     if action_str.startswith("Finish"):
-        final_answer = re.match(r"Finish\[(.*)\]", action_str).group(1)
+        # print("DEBUG action_str =", repr(action_str))
+        finish_match = re.match(r"Finish\[(.*)\]", action_str, re.DOTALL)
+        final_answer = finish_match.group(1)
         print(f"任务完成，最终答案: {final_answer}")
         break
     
